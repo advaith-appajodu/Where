@@ -1,0 +1,11 @@
+node_modules/
+.next/
+out/
+dist/
+.env.local
+.env*.local
+logs/
+data/auth.sqlite
+data/auth.sqlite-journal
+*.tsbuildinfo
+next-env.d.ts
