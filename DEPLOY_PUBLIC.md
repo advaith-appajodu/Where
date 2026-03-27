@@ -75,3 +75,20 @@ In Google Cloud Console (OAuth client):
   - Google Cloud (Places + Calendar)
   - Anthropic
 - Rotate `SESSION_SECRET` and API keys on a scheduled cadence.
+
+## 8) Auth troubleshooting (production)
+
+If sign in and registration both fail at once, check these first:
+
+- `SESSION_SECRET` exists and is at least 16 characters.
+- `AUTH_DB_PATH` points to `/var/data/auth.sqlite` and the disk is mounted.
+- Recent deploy logs do not include auth config or SQLite initialization errors.
+
+Common symptoms:
+
+- `Authentication service is not configured correctly.` from auth APIs:
+  - missing/short `SESSION_SECRET` in production.
+- `Could not register` with 500:
+  - SQLite path or permissions issue, or disk not mounted.
+- Existing users disappear after restart:
+  - auth DB is on ephemeral storage instead of `/var/data`.

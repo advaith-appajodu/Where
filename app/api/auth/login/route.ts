@@ -4,10 +4,22 @@ import { findUserByIdentifier } from "@/lib/auth/db";
 import { verifyPassword } from "@/lib/auth/password";
 import { signSession } from "@/lib/auth/tokens";
 import { validatePassword } from "@/lib/auth/validate";
-import { getSessionSecret, sessionMaxAgeSec, cookieOptions, COOKIE_NAME } from "@/lib/auth/session";
+import {
+  getSessionSecret,
+  sessionMaxAgeSec,
+  cookieOptions,
+  COOKIE_NAME,
+  getSessionConfigError,
+} from "@/lib/auth/session";
 
 export async function POST(request: NextRequest) {
   try {
+    const configError = getSessionConfigError();
+    if (configError) {
+      console.error(`[auth] login blocked: ${configError}`);
+      return NextResponse.json({ error: "Authentication service is not configured correctly." }, { status: 503 });
+    }
+
     const body = await request.json();
     const identifier = String(body?.identifier || "").trim();
     if (!identifier) return NextResponse.json({ error: "Email or username required" }, { status: 400 });

@@ -13,9 +13,15 @@ function getAuthDbPath(): string {
 export function getAuthDb(): Database.Database {
   if (dbInstance) return dbInstance;
   const path = getAuthDbPath();
-  mkdirSync(dirname(path), { recursive: true });
-  dbInstance = new Database(path);
-  dbInstance.exec(`
+  try {
+    mkdirSync(dirname(path), { recursive: true });
+    dbInstance = new Database(path);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`Unable to initialize auth database at ${path}: ${message}`);
+  }
+  try {
+    dbInstance.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       email TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -50,6 +56,10 @@ export function getAuthDb(): Database.Database {
     );
     CREATE INDEX IF NOT EXISTS idx_recommendation_cache_updated_at ON recommendation_cache(updated_at);
   `);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`Unable to run auth database migrations at ${path}: ${message}`);
+  }
   try {
     dbInstance.exec(`ALTER TABLE recommendation_cache ADD COLUMN intent_text TEXT`);
   } catch {

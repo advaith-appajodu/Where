@@ -4,10 +4,22 @@ import { insertUser, findUserByIdentifier } from "@/lib/auth/db";
 import { hashPassword } from "@/lib/auth/password";
 import { signSession } from "@/lib/auth/tokens";
 import { validateEmail, validateUsername, validatePassword } from "@/lib/auth/validate";
-import { getSessionSecret, sessionMaxAgeSec, cookieOptions, COOKIE_NAME } from "@/lib/auth/session";
+import {
+  getSessionSecret,
+  sessionMaxAgeSec,
+  cookieOptions,
+  COOKIE_NAME,
+  getSessionConfigError,
+} from "@/lib/auth/session";
 
 export async function POST(request: NextRequest) {
   try {
+    const configError = getSessionConfigError();
+    if (configError) {
+      console.error(`[auth] registration blocked: ${configError}`);
+      return NextResponse.json({ error: "Authentication service is not configured correctly." }, { status: 503 });
+    }
+
     const body = await request.json();
 
     const emailParsed = validateEmail(body?.email);
