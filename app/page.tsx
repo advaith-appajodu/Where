@@ -20,7 +20,8 @@ export default function HomePage() {
     maxDistanceKm: 2,
   });
   const [userLoc, setUserLoc] = useState(defaultCenter);
-  const [useGooglePlaces, setUseGooglePlaces] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [payload, setPayload] = useState<{ recommendations: Recommendation[]; context?: { radiusMeters?: number } } | null>(null);
@@ -84,10 +85,18 @@ export default function HomePage() {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...values, userLat: userLoc.lat, userLng: userLoc.lng, useGooglePlaces }),
+        body: JSON.stringify({ ...values, userLat: userLoc.lat, userLng: userLoc.lng }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || res.statusText);
+      if (!res.ok) {
+        if (data?.errorCode === "AUTH_REQUIRED") {
+          throw new Error("Sign in to get recommendations.");
+        }
+        if (data?.errorCode === "MISSING_PLACES_API_KEY" || data?.errorCode === "PLACES_UNAVAILABLE") {
+          throw new Error("Error, please try again later");
+        }
+        throw new Error(data.error || res.statusText);
+      }
       setPayload(data);
     } catch (e: unknown) {
       setPayload(null);
@@ -96,6 +105,34 @@ export default function HomePage() {
       setLoading(false);
     }
   };
+
+  const updateUserLocation = useCallback(() => {
+    setLocationError(null);
+    if (!navigator.geolocation) {
+      setLocationError("This browser does not support location.");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserLoc({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setLocating(false);
+      },
+      (geoErr) => {
+        setLocating(false);
+        const msg =
+          geoErr.code === geoErr.PERMISSION_DENIED
+            ? "Location permission denied. Allow access in your browser settings."
+            : geoErr.code === geoErr.POSITION_UNAVAILABLE
+              ? "Location unavailable. Try again in a better-signal area."
+              : geoErr.code === geoErr.TIMEOUT
+                ? "Location request timed out."
+                : "Could not read your location.";
+        setLocationError(msg);
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+    );
+  }, []);
 
   const scrollToCard = (placeId: string) => {
     const el = cardRefs.current[placeId];
@@ -127,22 +164,20 @@ export default function HomePage() {
   return (
     <div className="flex flex-col h-screen">
       <AppHeader onResetHome={resetHomeView} />
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-[1fr_420px] min-h-0">
-        {/* Map column */}
-        <div className="relative flex flex-col min-h-[280px] lg:min-h-0 border-r-0 lg:border-r border-gray-200">
-          {/* Toolbar */}
-          <div className="shrink-0 flex items-center gap-3 px-4 py-2.5 bg-white/95 backdrop-blur-sm border-b border-gray-100 shadow-sm">
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-[1fr_420px] lg:gap-5 min-h-0 lg:p-4">
+        <div className="relative flex flex-col min-h-[280px] lg:min-h-0 lg:rounded-2xl lg:overflow-hidden lg:border lg:border-slate-200">
+          <div className="shrink-0 flex items-center gap-3 px-4 py-2.5 bg-gradient-to-r from-indigo-50/90 via-sky-50/85 to-indigo-50/90 backdrop-blur-sm border-b border-indigo-100 shadow-sm">
             <button
               type="button"
-              onClick={fetchRecs}
-              disabled={loading}
-              aria-busy={loading}
-              className="rounded-xl bg-gradient-to-r from-rose-500 to-rose-600 px-5 py-2 text-sm font-bold text-white shadow-md shadow-rose-500/30 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer"
+              onClick={updateUserLocation}
+              disabled={locating}
+              aria-busy={locating}
+              className="min-w-[156px] rounded-2xl bg-gradient-to-r from-indigo-600 to-sky-500 px-6 py-3 text-[0.95rem] font-bold text-white shadow-lg shadow-indigo-500/30 hover:shadow-xl hover:shadow-indigo-500/40 hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none transition-all cursor-pointer"
             >
-              {loading ? "Searching…" : "Search locations"}
+              {locating ? "Locating..." : "Update location"}
             </button>
+            {locationError && <p className="text-xs text-red-600 font-medium">{locationError}</p>}
           </div>
-          {/* Map */}
           <div className="flex-1 min-h-0">
             <MapPanel
               center={center}
@@ -156,28 +191,19 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* Side panel */}
-        <aside className="flex flex-col bg-white overflow-hidden max-h-[calc(100vh-var(--header-h,64px))] lg:max-h-none">
-          {/* Panel header */}
-          <div className="px-4 pt-4 pb-2 border-b border-gray-100 bg-gradient-to-b from-teal-50/50 to-transparent">
+        <aside className="flex flex-col bg-white/95 overflow-hidden max-h-[calc(100vh-var(--header-h,64px))] lg:max-h-none lg:rounded-2xl lg:border lg:border-indigo-100 lg:shadow-2xl lg:shadow-indigo-900/10 lg:relative lg:z-20 lg:-ml-8 backdrop-blur-sm">
+          <div className="px-4 pt-4 pb-2 border-b border-slate-200 bg-slate-50/90">
             <h2 className="text-lg font-bold text-gray-900">Places for you</h2>
             <p className="text-xs text-gray-500 font-medium mt-0.5">
               Select a card to focus the map. Results update when you search.
             </p>
           </div>
 
-          <SearchForm
-            values={values}
-            onChange={onFieldChange}
-            onSubmit={fetchRecs}
-            loading={loading}
-            useGooglePlaces={useGooglePlaces}
-            onToggleGoogle={setUseGooglePlaces}
-          />
+          <SearchForm values={values} onChange={onFieldChange} onSubmit={fetchRecs} loading={loading} />
 
-          <div className="px-4 py-2 text-xs text-gray-400 font-medium border-b border-gray-100">
+          <div className="px-4 py-2 text-xs text-gray-500 font-medium border-b border-slate-200 bg-slate-50/90">
             Searching near{" "}
-            <span className="text-violet-500 font-bold">
+            <span className="text-indigo-600 font-bold">
               {userLoc.lat.toFixed(4)}, {userLoc.lng.toFixed(4)}
             </span>
             {isDefaultLocation ? " · default location until you allow GPS" : ""}
@@ -191,8 +217,8 @@ export default function HomePage() {
 
           <div className="flex-1 overflow-y-auto px-4 py-3 bg-gradient-to-b from-gray-50/60 to-gray-50">
             {recs.length === 0 && (
-              <div className="text-center py-8 px-4 text-sm text-gray-400 bg-violet-50/50 rounded-2xl border border-dashed border-gray-200 leading-relaxed">
-                Run a search to see ranked picks in the coral search area on the map.
+              <div className="text-center py-8 px-4 text-sm text-gray-500 bg-sky-50/50 rounded-2xl border border-dashed border-sky-100 leading-relaxed">
+                Run a search to see ranked picks in the search area on the map.
                 <br />
                 Your position appears on the map when location access is allowed.
               </div>

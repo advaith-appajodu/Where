@@ -8,6 +8,9 @@ export interface Place {
   types?: string[];
   lat: number;
   lon: number;
+  address?: string;
+  businessStatus?: string;
+  isOpenNow?: boolean | null;
   noiseLevel?: number;
   wifiQuality?: number;
   seatingReliability?: number;

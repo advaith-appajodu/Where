@@ -9,8 +9,11 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.80.0",
     "@turf/circle": "^7.2.0",
     "better-sqlite3": "^11.7.0",
+    "googleapis": "^171.4.0",
+    "luxon": "^3.7.2",
     "mapbox-gl": "^3.11.0",
     "next": "^15.1.0",
     "react": "^19.0.0",
@@ -18,12 +21,13 @@
     "react-map-gl": "^8.0.4"
   },
   "devDependencies": {
+    "@tailwindcss/postcss": "^4.0.0",
     "@types/better-sqlite3": "^7.6.8",
+    "@types/luxon": "^3.7.1",
     "@types/node": "^22.10.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "tailwindcss": "^4.0.0",
-    "@tailwindcss/postcss": "^4.0.0",
     "typescript": "^5.7.0"
   }
 }

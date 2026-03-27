@@ -34,7 +34,27 @@ export function getAuthDb(): Database.Database {
     );
     CREATE INDEX IF NOT EXISTS idx_friend_to_status ON friend_requests(to_user_id, status);
     CREATE INDEX IF NOT EXISTS idx_friend_from_status ON friend_requests(from_user_id, status);
+    CREATE TABLE IF NOT EXISTS google_calendar_tokens (
+      user_id INTEGER PRIMARY KEY NOT NULL,
+      refresh_token TEXT NOT NULL,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS recommendation_cache (
+      user_id INTEGER PRIMARY KEY NOT NULL,
+      origin_lat REAL NOT NULL,
+      origin_lng REAL NOT NULL,
+      max_distance_km REAL NOT NULL,
+      intent_text TEXT,
+      places_json TEXT NOT NULL,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_recommendation_cache_updated_at ON recommendation_cache(updated_at);
   `);
+  try {
+    dbInstance.exec(`ALTER TABLE recommendation_cache ADD COLUMN intent_text TEXT`);
+  } catch {
+    // Column already exists for existing databases.
+  }
   return dbInstance;
 }
 
@@ -218,4 +238,79 @@ export function getEmailsForVerifiedFriends(sessionUserId: number, rawFriendIds:
     emails.push(e);
   }
   return { emails };
+}
+
+export function getGoogleCalendarRefreshToken(userId: number): string | null {
+  const db = getAuthDb();
+  const row = db.prepare<[number], { refresh_token: string }>(`SELECT refresh_token FROM google_calendar_tokens WHERE user_id = ?`).get(userId);
+  return row?.refresh_token ?? null;
+}
+
+export function upsertGoogleCalendarRefreshToken(userId: number, refreshToken: string): void {
+  const db = getAuthDb();
+  db.prepare(
+    `INSERT INTO google_calendar_tokens (user_id, refresh_token, updated_at)
+     VALUES (@userId, @refreshToken, datetime('now'))
+     ON CONFLICT(user_id) DO UPDATE SET refresh_token = excluded.refresh_token, updated_at = datetime('now')`
+  ).run({ userId, refreshToken });
+}
+
+export function deleteGoogleCalendarTokens(userId: number): void {
+  const db = getAuthDb();
+  db.prepare(`DELETE FROM google_calendar_tokens WHERE user_id = ?`).run(userId);
+}
+
+export interface RecommendationCacheRow {
+  userId: number;
+  originLat: number;
+  originLng: number;
+  maxDistanceKm: number;
+  intentText: string | null;
+  placesJson: string;
+  updatedAt: string;
+}
+
+export function getRecommendationCache(userId: number): RecommendationCacheRow | undefined {
+  const db = getAuthDb();
+  return db
+    .prepare<[number], RecommendationCacheRow>(
+      `SELECT
+         user_id AS userId,
+         origin_lat AS originLat,
+         origin_lng AS originLng,
+         max_distance_km AS maxDistanceKm,
+         intent_text AS intentText,
+         places_json AS placesJson,
+         updated_at AS updatedAt
+       FROM recommendation_cache
+       WHERE user_id = ?`
+    )
+    .get(userId);
+}
+
+export function upsertRecommendationCache(args: {
+  userId: number;
+  originLat: number;
+  originLng: number;
+  maxDistanceKm: number;
+  intentText: string;
+  placesJson: string;
+}): void {
+  const db = getAuthDb();
+  db.prepare(
+    `INSERT INTO recommendation_cache (user_id, origin_lat, origin_lng, max_distance_km, intent_text, places_json, updated_at)
+     VALUES (@userId, @originLat, @originLng, @maxDistanceKm, @intentText, @placesJson, datetime('now'))
+     ON CONFLICT(user_id) DO UPDATE SET
+       origin_lat = excluded.origin_lat,
+       origin_lng = excluded.origin_lng,
+       max_distance_km = excluded.max_distance_km,
+       intent_text = excluded.intent_text,
+       places_json = excluded.places_json,
+       updated_at = datetime('now')`
+  ).run(args);
+}
+
+export function clearRecommendationCache(userId: number): void {
+  const db = getAuthDb();
+  db.prepare(`DELETE FROM recommendation_cache WHERE user_id = ?`).run(userId);
 }

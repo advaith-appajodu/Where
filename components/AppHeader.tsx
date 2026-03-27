@@ -26,11 +26,11 @@ export function AppHeader({ onResetHome, showTagline = true }: AppHeaderProps) {
   };
 
   return (
-    <header className="sticky top-0 z-50 border-b border-gray-200 bg-white/95 backdrop-blur-md">
+    <header className="sticky top-0 z-50 border-b border-indigo-100 bg-gradient-to-r from-indigo-50/90 via-white/90 to-sky-50/90 backdrop-blur-md">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 py-3.5">
-        <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div className="flex items-start justify-between gap-4 flex-wrap rounded-2xl border border-indigo-100/80 bg-white/75 px-4 py-2.5 shadow-sm shadow-indigo-900/5">
           <Link href="/" onClick={handleBrandClick} className="group no-underline">
-            <span className="block text-2xl font-extrabold tracking-tight bg-gradient-to-r from-rose-500 via-pink-500 to-rose-600 bg-clip-text text-transparent leading-tight">
+            <span className="block text-2xl font-extrabold tracking-tight bg-gradient-to-r from-indigo-600 via-sky-500 to-indigo-500 bg-clip-text text-transparent leading-tight">
               Where?
             </span>
             {showTagline && (
@@ -40,6 +40,12 @@ export function AppHeader({ onResetHome, showTagline = true }: AppHeaderProps) {
             )}
           </Link>
           <div className="flex items-center gap-2.5 text-sm flex-wrap justify-end">
+            <Link
+              href="/schedule"
+              className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm font-semibold text-gray-700 hover:border-gray-400 no-underline transition-colors"
+            >
+              Schedule
+            </Link>
             {authUser ? (
               <>
                 <Link
@@ -48,7 +54,7 @@ export function AppHeader({ onResetHome, showTagline = true }: AppHeaderProps) {
                 >
                   Friends
                 </Link>
-                <span className="text-gray-500 font-medium">@{authUser.username}</span>
+                <span className="text-slate-700 font-bold">@{authUser.username}</span>
                 <button
                   type="button"
                   onClick={handleLogout}
